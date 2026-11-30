@@ -1,0 +1,393 @@
+# Integrating multi-environment trials with weather data 
+
+November 30, 2026
+
+## Announcements 
+
+- Project deadlines:
+  - **December 4th:** return your peer review to your classmate(s).
+  - **December 11th:** give your presentation by this date (it can be earlier than this also). You will need to schedule a 30min meeting with me. 
+  - **December 13th:** submit your final project and tutorial on canvas, including both your classmate's and my feedback.
+
+## Opportunistic use of multi-environment trials   
+
+- Objective of an experiment 
+- Review of designed experiments 
+- Bias-Variance tradeoff 
+- Power in these analyses 
+
+```{r message=FALSE, warning=FALSE}
+library(tidyverse)
+library(lme4)
+library(emmeans)
+library(merTools)
+```
+Just like nested designs (e.g., split-plot designs), we can model multi-year environment data fairly easily using mixed models. 
+The data below come from a multi-environment trial evaluating barley height in different environments with multiple weather covariates (i.e., years with different environmental covariates).
+
+
+```{r eval=FALSE, include=FALSE}
+dat_crop <- agridat::aastveit.barley.height
+dat_env <- agridat::aastveit.barley.covs
+colnames(dat_env) <- c(
+  "year",
+  "rainfall_1", "rainfall_2", "rainfall_3", "rainfall_4", "rainfall_5", "rainfall_6",
+  "srad_1", "srad_2", "srad_3", "srad_4", "srad_5", "srad_6", "sowing_t",
+  "temp_1", "temp_2", "temp_3", "temp_4", "temp_5", "temp_6")
+
+dat_merged <- left_join(dat_crop, dat_env)
+```
+
+
+```{r}
+# data adapted from the agridat R package
+dat_merged <- read.csv("../data/data_barley.csv")
+
+dat_merged |> 
+  ggplot(aes(year, height))+
+  geom_point()+
+  theme_pubr()+
+  coord_cartesian(ylim = c(0, 110))+
+  labs(y = "Height (cm)", y = "Year")
+
+dat_merged |> 
+  dplyr::select(-c(gen, height)) |> unique() |> 
+  pivot_longer(cols = rainfall_1:temp_6) |> 
+  ggplot(aes(year, value))+
+  geom_point()+
+  theme_pubr()+
+  theme(aspect.ratio = .4)+
+  facet_wrap(~name, scales = "free_y")+
+  labs(y = "Height (cm)", y = "Year")
+```
+
+**1. Start with the data.** 
+
+What is the distribution of the data? For now let's assume normal. 
+
+**2. Think about the structure in the data** 
+
+Note that our data contain multiple rows of observed heights, yet the predictors (i.e., weather covariates) are just a few years repeated throughout. 
+Thus, although we have multiple rows of data, the real independent data for the predictors are much fewer. Just take a look at the data:
+
+```{r}
+head(arrange(dat_merged, year))
+```
+
+Although the response shows different values, if we wish to study the relatoinship bewteen the weather covariates and the height, there is an obvious dependence structure. 
+
+
+```{r fig.height=4, fig.align='center', echo=FALSE, caption = 'Common distributions used in statistical modeling.'}
+knitr::include_graphics("figures/structure_barley_weather.png")
+```
+
+Thus, let's assume the data are nested within years. 
+
+**3. Think about the treatment effects (or covariates)**
+
+We can consider genotypes have different mean heights and rainfall on period 3 (i.e., vegetative stage) also affects height. 
+
+**4. Write the full statistical model**  
+
+Given that the blocking structures are the years, the corresponding model is 
+
+$$y_{ij}=\mu_0 + G_i +\beta_1x_{ij} +year_j + \varepsilon_{ij},  \\ year_j\sim N(0, \sigma^2_{year}), \\ \varepsilon_{ij}\sim N(0, \sigma^2_{\varepsilon}).$$
+
+The matching R code is 
+
+```{r}
+mod <- lmer(height ~ 1 + gen + rainfall_3 + (1|year),  data = dat_merged)
+
+summary(mod)
+```
+
+After appropriate model checking, we can evaluate the effect of rainfall: 
+
+```{r}
+emtrends(mod, ~rainfall_3, "rainfall_3")
+```
+Note the degrees of freedom are 7, because the mixed model recognizes that the weather data are the same for each year, and there is a total of 9 years. 
+
+
+**What would have happened if we didn't account for this dependence structure in the data?** 
+
+- We would have assumed independent observations.  
+- Overconfidence in precision of $\hat{\beta_1}$.  
+
+```{r}
+mod_simple <- lm(height ~ gen + rainfall_3,  data = dat_merged)
+emtrends(mod_simple, ~rainfall_3, "rainfall_3")
+```
+
+## Types of uncertainty 
+
+-   Epistemological uncertainty
+
+-   Intrinsic uncertainty
+
+### Types of uncertainty in the general linear model 
+
+- Recall $\mathbf{y} \sim N(\boldsymbol{\mu}, \boldsymbol{\Sigma})$, where $\boldsymbol{\mu} = \mathbf{X}\boldsymbol{\beta}$, and suppose $\boldsymbol{\Sigma} = \sigma^2 \mathbf{I}$. 
+
+- We use the estimator of $\boldsymbol{\beta}$, $\hat{\boldsymbol{\beta}}$. 
+- $Var(\mathbf{y}) = \sigma^2 = \frac{SSE}{df_e}$, 
+- $Var(\hat{\boldsymbol{\beta}}) = \frac{\sigma^2}{\mathbf{X}^T\mathbf{X}}$, and $Var(\hat\beta_1) = \frac{\sigma^2}{(n-1)s^2_{x_1}}$. 
+
+- Discuss the connection between $n$, ${df_e}$, $\sigma^2$ and $Var(\hat{\boldsymbol{\beta}})$. 
+
+
+### Uncertainty - applied example I
+
+```{r warning=FALSE}
+dat_pred_plot <- expand.grid(
+  gen = "G03",# unique(dat_merged$gen),
+  rainfall_3 = seq(min(dat_merged$rainfall_3), max(dat_merged$rainfall_3), by = .4), 
+  year = unique(dat_merged$year)) |> 
+  as.data.frame()
+
+predictions <- predict(mod, newdata = dat_pred_plot, re.form = ~0, se.fit = T)
+
+dat_pred_plot$yhat <- predictions$fit
+dat_pred_plot$se.hat <- predictions$se.fit
+
+predictions_PI <- predictInterval(
+  merMod = mod,
+  newdata = as.data.frame(dat_pred_plot),
+  which = "fixed",            # "full" = fixed + random effects; "fixed" = fixed effects only
+  level = 0.95,
+  n.sims = 10000,
+  stat = "median",             # or "median"
+  include.resid.var = TRUE   # TRUE = prediction interval; FALSE = confidence interval
+)
+
+dat_pred_plot <- cbind(dat_pred_plot, predictions_PI)
+```
+
+```{r}
+dat_pred_plot |> 
+  ggplot(aes(rainfall_3, yhat, group = gen))+
+  geom_ribbon(aes(ymin = lwr, ymax = upr), fill = "#B388EB")+
+  geom_ribbon(aes(ymin = yhat-(se.hat*1.96), ymax = yhat+(se.hat*1.96)), fill = "#B200EB")+
+  geom_line(aes())+
+  theme_pubclean()+
+  labs(y = "Yield", x = "Rainfall (in)")
+```
+
+
+### Uncertainty - applied example II
+
+Assume that the model $y_i \sim N(\mu_i, \sigma^2), \mu_i = \beta_0 + \beta_1 x_i+ \beta_2 x_i^2$ describes the data generating process. 
+
+```{r include=TRUE, eval=TRUE, echo=TRUE}
+url <- "https://raw.githubusercontent.com/k-state-id3a/mixed-models-fall25/refs/heads/newpart3/data/nitrogen_yield.csv"
+df_n_ss  <-  read.csv(url)
+
+m1 <- lm(Yield_SY ~ Total_N + I(Total_N^2), data = df_n_ss)
+DHARMa::simulateResiduals(m1, plot = T)
+```
+
+```{r include=TRUE, eval=TRUE, echo=TRUE}
+m1 <- lm(Yield_SY ~ Total_N + I(Total_N^2), data = df_n_ss)
+
+df_plot <- data.frame(Total_N = 0:280)
+
+df_plot$yhat <- predict(m1, newdata = df_plot)
+
+# estimation uncertainty
+confid_est <- predict(m1, newdata = df_plot, se.fit = TRUE, interval = "confidence")
+df_plot$est_low <- (confid_est$fit)[,2]
+df_plot$est_up <- (confid_est$fit)[,3]
+
+# estimation uncertainty
+confid_pred <- predict(m1, newdata = df_plot, se.fit = TRUE, interval = "predict")
+df_plot$pred_low <- (confid_pred$fit)[,2]
+df_plot$pred_up <- (confid_pred$fit)[,3]
+```
+
+```{r fig.height=4, fig.width=6, fig.align='center'}
+df_plot |> 
+  ggplot(aes(Total_N, yhat))+
+  geom_ribbon(aes(ymin = pred_low, ymax = pred_up), 
+              alpha = .3, fill = "#B388EB")+
+  geom_ribbon(aes(ymin = est_low, ymax = est_up), 
+              alpha = .6, fill = "#B200EB")+
+  geom_line()+
+  labs(y = latex2exp::TeX("$\\hat{y}$"), 
+       x = expression(Total~N~(lb~ac^{-1})))+
+  theme_pubclean()
+```
+
+## Statistical inference 
+
+What is statistical inference? 
+
+- "Use math to understand the world" 
+- From raw data to assumptions to understanding (?) 
+- Define target population 
+
+```{r echo=FALSE, fig.align='center', fig.cap="Mind map in a research project.", fig.height=20}
+knitr::include_graphics("../figures/mindmap2.jpg")
+```
+
+
+## The components that go into interpreting results (in the context of LMMs) 
+
+### Estimation 
+
+- Uncertainty in estimation -- where is it coming from?
+- Contrasts 
+- Multiple comparisons 
+
+Let's revisit the Nitrogen example, where we describe yield $y_{ij}$ ($i$th observation in $j$th location) as 
+
+$$y_{ij} \sim N(\mu_{ij}, \sigma^2), \\ \mu_{ij} = \beta_{0j} + \beta_1 x_{ij} + \beta_2 x_{ij}^2. $$
+
+```{r message=FALSE, warning=FALSE}
+library(tidyverse)
+library(lme4)
+library(ggpubr)
+```
+
+```{r}
+url <- "https://raw.githubusercontent.com/stat799/spring2026/refs/heads/main/data/N_fert.csv"
+data_N <- read.csv(url) |> mutate(sy = as.factor(sy))
+
+data_N |> 
+  ggplot(aes(Total_N, Yield_SY))+
+  geom_point(size=2.5)+
+  labs(x = expression(N[fert]~(kg~ha^{-1})), 
+       y = expression(Yield~(kg~ha^{-1})))+
+  theme_pubr()
+```
+
+
+```{r message=FALSE, warning=FALSE}
+m1 <- lm(Yield_SY ~ Total_N + I(Total_N^2) + sy, data_N)
+DHARMa::simulateResiduals(m1, plot = T)
+```
+
+There's multiple aspects to consider when we want to interpret the data. 
+
+**What was the main objective of the study?**
+
+**Option A: Study the effect of N on yield**
+
+- Consider the mean $f(x) = \mu_{ij} = \beta_{0j} + \beta_1 x_{ij} + \beta_2 x_{ij}^2$. 
+- The slope is then $f'(x) = \beta_1 + 2 \beta_2 x_{ij}$ 
+- The slope depends on the level of $N_{fert}$ we are considering! 
+- Likewise, consider $se(\hat{\beta}_1 + 2 \hat{\beta}_2 x_{ij})$. 
+- How can we estimate the variance of a combination of parameters? 
+- The **delta method** sets the asymptotic variance of a function $g(\cdot)$ of the parameters ($g(\hat\beta)$): 
+  $Var(g(\hat\beta)) \approx \nabla g(\hat\beta)^T Cov(\hat\beta) \nabla g(\hat\beta),$
+  where $\nabla g(\hat\beta)$ is the gradient (vector of first derivatives) of function $g(\cdot)$ with respect to the parameters. 
+- In this case $se(\hat{\beta}_1 + 2 \hat{\beta}_2 x_{ij}) = \sqrt(\widehat{Var}(\hat\beta_1)+ 4 x_{ij}^2\widehat{Var}(\hat\beta_2) + 4x_{ij}\widehat{Cov}(\hat\beta_2))$
+
+```{r}
+(covariance <- vcov(m1))
+msm::deltamethod(g = ~ x2 + (2*x3*0), mean = coef(m1), cov = covariance)
+msm::deltamethod(g = ~ x2 + (2*x3*100), mean = coef(m1), cov = covariance)
+msm::deltamethod(g = ~ x2 + (2*x3*200), mean = coef(m1), cov = covariance)
+```
+
+We can also do this with the emmeans package: 
+
+```{r}
+emtrends(m1, ~ Total_N, "Total_N", at = list(Total_N = c(0, 100, 200)))
+```
+
+**Option B: Study the effect of N on yield**
+
+- If we set $f'(x) =0$ and solve for $x$, we can get the optimum rate. 
+- $ONR = -\frac{\beta_1}{2\beta_2}$ 
+- Consider the uncertainty behind $-\frac{\beta_1}{2\beta_2}$.
+
+```{r}
+(onr_hat <- -coef(m1)[2]/(2*coef(m1)[3]))
+```
+
+Same thing, we can get SE using the delta method: 
+
+```{r}
+(onr_se_hat <- msm::deltamethod(g = ~ -x2/(2*x3), mean = coef(m1), cov = covariance))
+```
+
+
+### Prediction 
+
+- Uncertainty in predictions
+  - Conditional distribution
+  - Marginal distribution 
+
+Recall
+
+$$y_{ij} \sim N(\mu_{ij}, \sigma^2), \\ \mu_{ij} = \beta_{0j} + \beta_1 x_{ij} + \beta_2 x_{ij}^2. $$
+
+- Where is the uncertainty coming from? 
+- How can the uncertainty change depending on how $\beta_{0j}$ is specified? 
+
+- Model evaluation criteria for prediction-oriented models
+
+## On the use of R^2^ for statistical inference 
+
+**Why do so many people use the coefficient of variation R^2^?** 
+
+- Metrics like RMSE are hard to compare across models (different units) 
+- R^2^, however, is dimensionless and much easier to interpret 
+- "The proportion of variability that is explained by the model" 
+
+R^2^ can be computed as
+
+$$R^2 = \frac{SSM}{SST} = \frac{SS_{MODEL}}{SS_{INT-SLOPE}} = 1 - \frac{SSE}{SST},$$
+
+where $R^2$ is the coefficient of variation, $SSM$ is the sum of squares of the model, $SST$ is the total sum of squares (i.e., the residual sum of squares of an intercept-and-slope model). 
+In essence, $R^2$ is the ratio between the $SSE$ of whatever model and the $SSE$ of an intercept-and-slope model.
+
+
+**Uncertainty in R^2^**
+
+```{r message=FALSE, warning=FALSE}
+summary(m1)$r.squared
+```
+
+### Bootstrapped R^2^ 
+
+```{r}
+n_boot <- 1000
+boot_r2 <- numeric(n_boot)
+
+for (i in 1:n_boot) {
+  id.boot <- sample(nrow(data_N), size = nrow(data_N), replace = TRUE)
+  m_boot <- lm(Yield_SY ~ Total_N + I(Total_N^2), data = data_N[id.boot, ])
+  boot_r2[i] <- summary(m_boot)$r.squared
+}
+
+hist(boot_r2)
+```
+
+### Out-of-sample R^2^ 
+
+```{r}
+R2_oos <- numeric()
+
+for (i in unique(data_N$sy)) {
+  # leave-one-sy-out 
+  d_is <- data_N |> filter(sy != i)
+  d_oos <- data_N |> filter(sy == i)
+  
+  m <- lm(Yield_SY ~ Total_N + I(Total_N^2), data = d_is)
+  
+  SST_oos <- sum((resid(lm(Yield_SY ~ 1, data =d_oos)))^2)
+  SSE_oos <- sum((d_oos$Yield_SY - predict(m, newdata = d_oos))^2) 
+  
+  R2_oos[i] <- 1 - SSE_oos/SST_oos
+  
+}
+
+R2_oos
+mean(R2_oos)
+sd(R2_oos)
+```
+
+- Compare the R^2^ 
+
+

@@ -19,19 +19,33 @@ library(ggpubr)
 df_complete <- agridat::durban.splitplot
 df <- agridat::durban.splitplot
 set.seed(42)
-missing_idx <- sample(1:nrow(df), size = round(0.02 * nrow(df)), replace = FALSE)
+missing_idx <- sample(1:nrow(df), size = round(0.2 * nrow(df)), replace = FALSE)
 df$yield[missing_idx] <- NA
 
 df |>
   filter(is.na(yield))
+
+df |>
+  ggplot(aes(bed, row))+
+  geom_tile(aes(fill  = yield))+
+  scale_fill_viridis_c(na.value = "red")+
+  coord_fixed()
 ```
 
 ### 2. Fit the reference `lmer` model (Complete Case / Listwise Deletion)
 
 ```{r message=FALSE, warning=FALSE}
-fit_lmer_cc <- lmer(yield ~ fung * gen + (1 | block) + (1 | block:fung), data = df)
+fit_lmer_cc <- lmer(yield ~ fung * gen + (1 | block) + (1 | block:fung),
+                    data = df)
 summary(fit_lmer_cc)
 ```
+
+```{r}
+
+fixef(fit_lmer_cc)
+getME(fit_lmer_cc, "b")
+```
+
 
 ### 3. Bayesian Imputation in Stan
 
@@ -137,6 +151,12 @@ samples <- BI_splitplot_model$sample(
 
 mcmc_trace(samples$draws(c("beta[1]", "beta[2]", "sigma_block", "sigma_wp", "sigma_eps")))
 mcmc_pairs(samples$draws(c("sigma_block", "sigma_wp", "sigma_eps")))
+mcmc_pairs(samples$draws(c("beta[1]", "beta[2]", "beta[3]")))
+```
+
+
+```{r}
+mcmc_pairs(samples$draws(c("y_impute[1]", "y_impute[2]")))
 ```
 
 ### 4. Extract Imputed Values and Visualize Uncertainty
@@ -217,10 +237,8 @@ merged_data |>
   ) +
   facet_wrap(~block, labeller = label_both) +
   theme_pubclean() +
+  theme(legend.position = "none")+
   labs(
-    title = "Split-Plot Yield: Observed vs. Bayesian Imputed Values",
-    x = "Genotype (Subplot)",
-    y = expression(Yield~merged~(bu~ac^{-1})),
     color = "Fungicide"
   )
 ```
@@ -309,4 +327,13 @@ bind_rows(
   samples_small$summary(c("beta", "sigma_block", "sigma_wp", "sigma_eps")) |> mutate(Model = "Dropped NAs (Complete Case)")
 ) |>
   select(Model, variable, mean, sd, q5, q95) |>
-  arrange(variable, Model) ```
+  arrange(variable, Model) |>
+  group_by(variable) |> 
+  dplyr::select(-c(q5,q95)) |> 
+  pivot_wider(names_from = Model, values_from = c(mean , sd)) |> 
+  ggplot(aes(`mean_Full Bayesian Imputation`, `mean_Dropped NAs (Complete Case)`))+
+  geom_point()+
+  geom_abline( slope = 1)+
+  coord_cartesian(xlim = c(-1.5, 1.5), ylim = c(-1.5, 1.5))
+
+```
