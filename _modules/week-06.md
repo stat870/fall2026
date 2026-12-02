@@ -32,7 +32,7 @@ November 30
   
 December 2 
 : Inference 
-  : [html](https://stat870.github.io/fall2025/notes/inference-practice.html)
+  : [html](https://stat870.github.io/fall2025/notes/statistical-workflow-inference.html)
 
 December 7
 : Inference & Model selection 
