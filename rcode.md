@@ -29,3 +29,4 @@ Keep in mid that all the code to generate this website and the class notes can b
 - **Splines** 11/02 [get code](scripts/10282026_inclass.qmd)
 - **Zero-inflated models** 11/09 [get code](scripts/11092026_inclass.qmd)
 - **Weather covariate models** 11/30 [get code](scripts/11302026_inclass.qmd)
+- **Model selection (quadratic-linear plateau)** 12/07 [get code](scripts/12072026_inclass.qmd)

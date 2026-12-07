@@ -1,0 +1,118 @@
+---
+title: "In class 12/07/2026"
+format: html
+---
+
+```{r}
+dat <- read.csv("../data/N_fert.csv")
+
+hist(dat$Yield_SY,7)
+
+
+dat |> 
+  ggplot(aes(Total_N, Yield_SY))+
+  geom_point()
+```
+
+
+```{r}
+m1 <- lm(Yield_SY ~ Total_N, data= dat)
+dat$residuals <- resid(m1)
+dat$yhat <- predict(m1)
+```
+
+
+```{r}
+
+hist(dat$residuals)
+
+dat |> 
+  ggplot(aes(yhat, abs(residuals)))+
+  geom_point()+
+  geom_hline(yintercept =0)
+
+
+dat |> 
+  ggplot(aes(yhat, residuals))+
+  geom_point()+
+  geom_hline(yintercept =0)
+```
+
+```{r}
+y_sim <- simulate(m1, nsim =10, seed = 42) |>
+  mutate(Total_N = dat$Total_N, 
+         Yield_SY = dat$Yield_SY) |> 
+  pivot_longer(cols = -c(Total_N, Yield_SY))
+
+y_sim |> 
+  ggplot(aes(Total_N, value))+
+  geom_point()+
+  geom_point(aes(Total_N, Yield_SY), shape = 21, fill = "gold")+
+  facet_wrap(~name)
+```
+
+
+
+```{r}
+m_qad <- lm(Yield_SY ~ Total_N + I(Total_N^2), data= dat)
+coef(m_qad)
+
+m_lp <- nls(Yield_SY ~ ifelse(Total_N>Xc, 
+                              Ymax, 
+                              Ymax - s*(Xc - Total_N)), 
+            start = list(Ymax = 15000, Xc = 100, s = 10),
+            data = dat,
+            control = nls.control(tol = 1e-8)); 
+
+summary(m_lp)
+
+coef(m_lp)
+confint(m_lp)
+```
+
+```{r}
+AIC(m_qad)
+AIC(m_lp)
+
+BIC(m_qad)
+BIC(m_lp)
+```
+
+```{r}
+dat |> 
+  ggplot(aes(Total_N, Yield_SY))+
+  geom_point()+
+  stat_function(fun = function(x){
+    coef(m1)[1] + x*coef(m1)[2]
+  }, color = "purple", size =3)+
+  stat_function(fun = function(x){
+    coef(m_qad)[1] + x*coef(m_qad)[2]+x^2*coef(m_qad)[3]
+  }, color = "lightblue", size =3)+
+  stat_function(fun = function(x){
+    ifelse(x > coef(m_lp)[2], 
+           coef(m_lp)[1] , 
+           coef(m_lp)[1] - coef(m_lp)[3]*(coef(m_lp)[2] - x))
+  }, color = "tomato", size =3)
+
+```
+
+```{r}
+confint(m_lp)
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
