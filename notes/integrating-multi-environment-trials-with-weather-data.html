@@ -517,7 +517,7 @@ The data below come from a multi-environment trial evaluating barley height in d
 <span id="cb100-7"><a href="integrating-multi-environment-trials-with-weather-data.html#cb100-7" tabindex="-1"></a>  <span class="fu">theme_pubr</span>()<span class="sc">+</span></span>
 <span id="cb100-8"><a href="integrating-multi-environment-trials-with-weather-data.html#cb100-8" tabindex="-1"></a>  <span class="fu">coord_cartesian</span>(<span class="at">ylim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">110</span>))<span class="sc">+</span></span>
 <span id="cb100-9"><a href="integrating-multi-environment-trials-with-weather-data.html#cb100-9" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">y =</span> <span class="st">&quot;Height (cm)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Year&quot;</span>)</span></code></pre></div>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-78-1.png" alt="" width="672" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-171-1.png" alt="" width="672" /></p>
 <div class="sourceCode" id="cb101"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb101-1"><a href="integrating-multi-environment-trials-with-weather-data.html#cb101-1" tabindex="-1"></a>dat_merged <span class="sc">|&gt;</span> </span>
 <span id="cb101-2"><a href="integrating-multi-environment-trials-with-weather-data.html#cb101-2" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(<span class="sc">-</span><span class="fu">c</span>(gen, height)) <span class="sc">|&gt;</span> <span class="fu">unique</span>() <span class="sc">|&gt;</span> </span>
 <span id="cb101-3"><a href="integrating-multi-environment-trials-with-weather-data.html#cb101-3" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="at">cols =</span> rainfall_1<span class="sc">:</span>temp_6) <span class="sc">|&gt;</span> </span>
@@ -527,7 +527,7 @@ The data below come from a multi-environment trial evaluating barley height in d
 <span id="cb101-7"><a href="integrating-multi-environment-trials-with-weather-data.html#cb101-7" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">aspect.ratio =</span> .<span class="dv">4</span>)<span class="sc">+</span></span>
 <span id="cb101-8"><a href="integrating-multi-environment-trials-with-weather-data.html#cb101-8" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>name, <span class="at">scales =</span> <span class="st">&quot;free_y&quot;</span>)<span class="sc">+</span></span>
 <span id="cb101-9"><a href="integrating-multi-environment-trials-with-weather-data.html#cb101-9" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">y =</span> <span class="st">&quot;Height (cm)&quot;</span>, <span class="at">y =</span> <span class="st">&quot;Year&quot;</span>)</span></code></pre></div>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-78-2.png" alt="" width="672" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-171-2.png" alt="" width="672" /></p>
 <p><strong>1. Start with the data.</strong></p>
 <p>What is the distribution of the data? For now let’s assume normal.</p>
 <p><strong>2. Think about the structure in the data</strong></p>
@@ -675,7 +675,7 @@ Thus, although we have multiple rows of data, the real independent data for the 
 <span id="cb112-5"><a href="integrating-multi-environment-trials-with-weather-data.html#cb112-5" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="fu">aes</span>())<span class="sc">+</span></span>
 <span id="cb112-6"><a href="integrating-multi-environment-trials-with-weather-data.html#cb112-6" tabindex="-1"></a>  <span class="fu">theme_pubclean</span>()<span class="sc">+</span></span>
 <span id="cb112-7"><a href="integrating-multi-environment-trials-with-weather-data.html#cb112-7" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">y =</span> <span class="st">&quot;Yield&quot;</span>, <span class="at">x =</span> <span class="st">&quot;Rainfall (in)&quot;</span>)</span></code></pre></div>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-85-1.png" alt="" width="672" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-178-1.png" alt="" width="672" /></p>
 </div>
 <div id="uncertainty---applied-example-ii" class="section level3 hasAnchor" number="23.3.3">
 <h3><span class="header-section-number">23.3.3</span> Uncertainty - applied example II<a href="integrating-multi-environment-trials-with-weather-data.html#uncertainty---applied-example-ii" class="anchor-section" aria-label="Anchor link to header"></a></h3>
@@ -685,7 +685,7 @@ Thus, although we have multiple rows of data, the real independent data for the 
 <span id="cb113-3"><a href="integrating-multi-environment-trials-with-weather-data.html#cb113-3" tabindex="-1"></a></span>
 <span id="cb113-4"><a href="integrating-multi-environment-trials-with-weather-data.html#cb113-4" tabindex="-1"></a>m1 <span class="ot">&lt;-</span> <span class="fu">lm</span>(Yield_SY <span class="sc">~</span> Total_N <span class="sc">+</span> <span class="fu">I</span>(Total_N<span class="sc">^</span><span class="dv">2</span>), <span class="at">data =</span> df_n_ss)</span>
 <span id="cb113-5"><a href="integrating-multi-environment-trials-with-weather-data.html#cb113-5" tabindex="-1"></a>DHARMa<span class="sc">::</span><span class="fu">simulateResiduals</span>(m1, <span class="at">plot =</span> T)</span></code></pre></div>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-86-1.png" alt="" width="672" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-179-1.png" alt="" width="672" /></p>
 <pre><code>## Object of Class DHARMa with simulated residuals based on 250 simulations with refit = FALSE . See ?DHARMa::simulateResiduals for help. 
 ##  
 ## Scaled residual values: 0.1 0.3 0.004 0.588 0.792 0.556 0.168 0.344 0.256 0.452 0.388 0.388 0.832 0.94 0.692 0.936 0.132 0.312 0.424 0.664 ...</code></pre>
@@ -714,7 +714,7 @@ Thus, although we have multiple rows of data, the real independent data for the 
 <span id="cb116-8"><a href="integrating-multi-environment-trials-with-weather-data.html#cb116-8" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">y =</span> latex2exp<span class="sc">::</span><span class="fu">TeX</span>(<span class="st">&quot;$</span><span class="sc">\\</span><span class="st">hat{y}$&quot;</span>), </span>
 <span id="cb116-9"><a href="integrating-multi-environment-trials-with-weather-data.html#cb116-9" tabindex="-1"></a>       <span class="at">x =</span> <span class="fu">expression</span>(Total<span class="sc">~</span>N<span class="sc">~</span>(lb<span class="sc">~</span>ac<span class="sc">^</span>{<span class="sc">-</span><span class="dv">1</span>})))<span class="sc">+</span></span>
 <span id="cb116-10"><a href="integrating-multi-environment-trials-with-weather-data.html#cb116-10" tabindex="-1"></a>  <span class="fu">theme_pubclean</span>()</span></code></pre></div>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-88-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-181-1.png" alt="" width="576" style="display: block; margin: auto;" /></p>
 
 </div>
 </div>

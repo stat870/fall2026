@@ -184,6 +184,6 @@ where $p$ is the number of parameters estimated in the model, $n$ is the number 
   - Lasso regression 
   - Ridge regression 
   - Elastic net regression 
-  
+- [Paper "Regularization and Variable Selection Via the Elastic Net" (Zou and Hastie, 2005)](https://academic.oup.com/jrsssb/article/67/2/301/7109482) 
   
 

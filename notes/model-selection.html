@@ -531,13 +531,13 @@ However, as we know, Statistics helps us summarize our data and make sense of it
 <span id="cb145-10"><a href="model-selection.html#cb145-10" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>name)</span></code></pre></div>
 <pre><code>## `stat_bin()` using `bins = 30`. Pick better value `binwidth`.
 ## `stat_bin()` using `bins = 30`. Pick better value `binwidth`.</code></pre>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-102-1.png" alt="" width="672" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-195-1.png" alt="" width="672" /></p>
 <div class="sourceCode" id="cb147"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb147-1"><a href="model-selection.html#cb147-1" tabindex="-1"></a>y_sim <span class="sc">|&gt;</span> </span>
 <span id="cb147-2"><a href="model-selection.html#cb147-2" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(Total_N, value))<span class="sc">+</span></span>
 <span id="cb147-3"><a href="model-selection.html#cb147-3" tabindex="-1"></a>  <span class="fu">geom_point</span>()<span class="sc">+</span></span>
 <span id="cb147-4"><a href="model-selection.html#cb147-4" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="fu">aes</span>(Total_N, Yield_SY), <span class="at">shape =</span> <span class="dv">21</span>, <span class="at">fill =</span> <span class="st">&quot;gold&quot;</span>, <span class="at">alpha =</span> .<span class="dv">3</span>)<span class="sc">+</span></span>
 <span id="cb147-5"><a href="model-selection.html#cb147-5" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>name)</span></code></pre></div>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-102-2.png" alt="" width="672" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-195-2.png" alt="" width="672" /></p>
 <p>Discuss the plot above: how are the simulated data compared to the observed data?</p>
 </div>
 <div id="some-useful-metrics-to-compare-models" class="section level2 hasAnchor" number="25.4">
@@ -587,7 +587,7 @@ In essence, <span class="math inline">\(R^2\)</span> is the ratio between the <s
 <span id="cb150-7"><a href="model-selection.html#cb150-7" tabindex="-1"></a>})</span>
 <span id="cb150-8"><a href="model-selection.html#cb150-8" tabindex="-1"></a></span>
 <span id="cb150-9"><a href="model-selection.html#cb150-9" tabindex="-1"></a><span class="fu">hist</span>(boot_r2, <span class="at">breaks =</span> <span class="dv">30</span>)</span></code></pre></div>
-<p><img src="bookdownproj_files/figure-html/unnamed-chunk-104-1.png" alt="" width="672" /></p>
+<p><img src="bookdownproj_files/figure-html/unnamed-chunk-197-1.png" alt="" width="672" /></p>
 </div>
 <div id="out-of-sample-r2-1" class="section level3 hasAnchor" number="25.4.5">
 <h3><span class="header-section-number">25.4.5</span> Out-of-sample R<sup>2</sup><a href="model-selection.html#out-of-sample-r2-1" class="anchor-section" aria-label="Anchor link to header"></a></h3>
@@ -658,6 +658,7 @@ In essence, <span class="math inline">\(R^2\)</span> is the ratio between the <s
 <li>Ridge regression</li>
 <li>Elastic net regression</li>
 </ul></li>
+<li><a href="https://academic.oup.com/jrsssb/article/67/2/301/7109482">Paper “Regularization and Variable Selection Via the Elastic Net” (Zou and Hastie, 2005)</a></li>
 </ul>
 
 </div>
