@@ -1,0 +1,244 @@
+# Model selection II 
+
+December 9, 2026
+
+## Announcements
+
+- Grades will be updated early this week
+
+## More on model selection 
+
+The data below come from a 4-way factorial treatment structure that studied cotton yield under varying nitrogen fertilizer rates, sowing dates, spacing, and irrigation management strategies. Overall, there were 72 different combinations of the different treatment factors. 
+
+The experiment was a CRD with 2 replications. 
+
+How many interactions should we include? 
+
+```{r}
+dat <- agridat::gregory.cotton
+
+dat |> 
+  dplyr::select(nitrogen, date, water, spacing) |>
+  unique()
+
+model_full <- lm(yield ~ nitrogen*date*water*spacing,
+                 data = dat)
+length(coef(model_full))
+
+summary(model_full)
+
+
+model_3way <- lm(yield ~ nitrogen*date*water*spacing-
+                   nitrogen:date:water:spacing,
+                 data = dat)
+
+length(coef(model_3way))
+
+
+summary(model_3way)
+
+
+model_2way <- lm(yield ~ nitrogen*date*water*spacing-
+                   nitrogen:date:water:spacing -
+                   nitrogen:date:water -
+                   nitrogen:date:spacing -
+                   nitrogen:water:spacing -
+                   date:water:spacing,
+                 data = dat)
+
+length(coef(model_2way))
+
+summary(model_2way)
+```
+
+
+```{r}
+plot(predict(model_full), resid(model_full))
+plot(predict(model_3way), resid(model_3way))
+plot(predict(model_2way), resid(model_2way))
+```
+
+
+
+## Some useful metrics to compare these models 
+
+
+
+### Akaike Information Criterion (AIC)
+
+- Used as a metric for predictive ability and model fit. 
+- Lower value is better. 
+- Values are always compared to other models (i.e., there are no general rules about reasonable AIC values). 
+
+The AIC of a given model $M$ and observed data $\mathbf{y}$ is calculated as  
+$$AIC_M = 2p - 2\log(\hat{L}),$$  
+$p$ is the number of parameters estimated in the model and $\hat{L}$ is the maximized value of the likelihood function for the model (i.e., $\hat{L}=p(\mathbf{y}|\hat{\boldsymbol\beta}, M)$).
+
+### Bayesian Information Criterion (BIC)
+
+The BIC of a given model (and observed data) is a variant of AIC and is calculated as  
+
+$$BIC = p\log(n) - 2\log(\hat{L}),$$  
+
+where $p$ is the number of parameters estimated in the model, $n$ is the number of observations, and $\hat{L}$ is the maximized value of the likelihood function for the model (i.e., $\hat{L}=p(\mathbf{y}|\hat{\boldsymbol\beta}, M)$).
+
+
+
+### The coefficient of determination R^2^
+
+-   Usually interpreted as the proportion of the variation in $y$ that is explained with the variation in $x$. 
+-   Used as a metric for predictive ability and model fit. 
+-   Can increase when adding more predictors. 
+
+R^2^ can be computed as
+
+$$R^2 = \frac{SSM}{SST} = \frac{SS_{MODEL}}{SS_{INT-SLOPE}} = 1 - \frac{SSE}{SST},$$
+
+where $R^2$ is the coefficient of variation, $SSM$ is the sum of squares of the model, $SST$ is the total sum of squares (i.e., the residual sum of squares of an intercept-and-slope model). 
+In essence, $R^2$ is the ratio between the $SSE$ of whatever model and the $SSE$ of an intercept-and-slope model.
+
+### On the use of R^2^ for statistical inference 
+
+**Why do so many people use the coefficient of variation R^2^?** 
+
+- Metrics like RMSE are hard to compare across models (different units) 
+- R^2^, however, is dimensionless and much easier to interpret 
+- "The proportion of variability that is explained by the model" 
+
+HOWEVER...
+
+**Uncertainty in R^2^**
+
+We don't get any uncertainty on R^2^ for free. However, we can find out how good (or bad) an R^2^ is. 
+
+```{r message=FALSE, warning=FALSE}
+dat <- read.csv("../data/N_fert.csv")
+
+m1 <- lm(Yield_SY ~ Total_N, data= dat)
+
+summary(m1)$r.squared
+```
+
+### Bootstrapped R^2^ 
+
+On one hand, we can obtain a bootstrapped confidence interval of R^2^ by resampling the data and fitting the same model multiple times: 
+
+```{r}
+boot_r2 <- replicate(1000, {
+  dat_boot <- dat[sample(nrow(dat), replace = TRUE), ]
+  
+  m_boot <- lm(Yield_SY ~ Total_N + I(Total_N^2), data = dat_boot)
+  
+  summary(m_boot)$r.squared
+})
+
+hist(boot_r2, breaks = 30)
+```
+
+### Out-of-sample R^2^ 
+
+Given the obvios structure of the data, a more appropriate way to obtain uncertainty on R^2^ would be an out-of-sample (oos) cross-validation:
+
+```{r}
+R2_oos <- numeric()
+
+for (i in unique(dat$sy)) {
+  # leave-one-sy-out 
+  d_is <- dat |> filter(sy != i) 
+  d_oos <- dat |> filter(sy == i)
+  
+  m <- lm(Yield_SY ~ Total_N + I(Total_N^2), data = d_is)
+  
+  SST_oos <- sum((resid(lm(Yield_SY ~ 1, data =d_oos)))^2)
+  SSE_oos <- sum((d_oos$Yield_SY - predict(m, newdata = d_oos))^2) 
+  
+  R2_oos[i] <- 1 - SSE_oos/SST_oos
+  
+}
+
+R2_oos
+mean(R2_oos)
+sd(R2_oos)
+```
+
+- Compare all the R^2^ 
+
+
+### Adjusted R^2^
+
+The adjusted R^2^ also penalizes the addition of extra parameters 
+
+$$R^2_{adj} = R^2 - (1 - R^2) \frac{p-1}{n-p},$$ 
+
+where $R^2$ is the one defined above, $p$ is the number of parameters and $n$ is the total number of observations. 
+
+### Some issues with R^2^
+
+- Bootstrapped R^2^ 
+- Anscombe's quartet 
+- [Out-of-Sample R^2^: Estimation and Inference](https://www.tandfonline.com/doi/abs/10.1080/00031305.2023.2216252) 
+
+## What was the power in this experiment? 
+
+### Review: t-test 
+
+- Used to evaluate differences between treatment effects or means. 
+- Example testing against zero: $t^{\star} = \frac{\hat\theta - 0}{s.e.(\hat\theta)} = \frac{\hat\theta - 0}{s.d.(\hat\theta)/\sqrt{n}}$ 
+- Note the sensibility to sample size. 
+- Also, remember the $s.e.(\hat\theta)$ may differ depending on the design:
+  - $s.e.(\hat\theta)$ may depend on $\sigma^2_\varepsilon$ only (e.g., CRD, RCBD, mean comparisons between treatment levels of the treatment at the split-plot level), $s.e.(\hat\theta) = \sqrt{\frac{2 \sigma^2_{\varepsilon}}{r}}$. 
+  - $s.e.(\hat\theta)$ may depend on $\sigma^2_\varepsilon$ and $\sigma^2_{whole \ plot}$ (e.g., mean comparisons between treatment levels of the treatment at the whole-plot level), $s.e.(\hat\theta) = \sqrt{\frac{2 (\sigma^2_{\varepsilon} + b \cdot \sigma^2_w)}{b \cdot r}}$
+
+### Power evaluation  
+
+Solving for $t_{\beta, \nu}$ and then determining the power as $1-\beta$. Then, the equation for $t_{\beta, \nu}$ is 
+
+$$t_{\beta, \nu} = \sqrt{\frac{r \delta^2 }{2\sigma^2}} - t_{1-\alpha/2, \nu}$$
+
+
+### Power to detect a single
+
+```{r}
+alpha <- .05
+df <- model_full$df.residual
+sigma2 <- sigma(model_full)^2
+
+t_alpha <- qt(1-alpha/2, df)
+
+
+delta <- .5
+n_reps <- 2
+t_beta <- sqrt(n_reps*delta^2 / (2*sigma2)) - t_alpha
+
+beta <- pt(-t_beta, df)
+(power <- 1-beta)
+```
+
+```{r}
+df2 <- model_full$df.residual
+n_N <- n_distinct(dat$nitrogen)
+n_D <- n_distinct(dat$date)
+n_W <- n_distinct(dat$water)
+n_S <- n_distinct(dat$spacing)
+
+df1 <- (n_N - 1) * (n_D - 1) * (n_W -1) * (n_S -1)
+
+f_alpha <- qf(1 - alpha, df1, df2)
+
+delta_int <- .5
+ncp <- (n_reps * delta_int^2) / (2 * sigma2)
+
+(power_int <- 1 - pf(f_alpha, df1, df2, ncp = ncp))
+```
+
+## What's next 
+
+- Tevals 
+- Other courses in Statistics 
+- Statistical consulting lab
+
+```{r echo=FALSE, fig.cap="That's all!", out.width = '100%', fig.align='center'}
+knitr::include_graphics("../figures/thatsall.jpg")
+```
+
+
