@@ -40,5 +40,5 @@ December 7
 
 December 9
 : Inference & Model selection 
-  : []()
+  : [html](https://stat870.github.io/fall2026/notes/model-selection-ii.html)
   
